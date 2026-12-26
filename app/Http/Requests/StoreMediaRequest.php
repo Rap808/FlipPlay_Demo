@@ -21,8 +21,8 @@ class StoreMediaRequest extends FormRequest
             'title' => ['required', 'string', 'max:255', 'unique:media,title'],
             'type' => ['required', Rule::in(['Anime', 'Drama', 'Manga', 'Light Novel'])],
             'synopsis' => ['required', 'string'],
+            'thumbnail' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
 
-            // Validasi kondisional sesuai kategori media
             'episodes' => [Rule::requiredIf($type === 'Anime'), 'nullable', 'integer', 'min:0'],
             'studio' => [Rule::requiredIf($type === 'Anime'), 'nullable', 'string', 'max:255'],
 

@@ -11,12 +11,10 @@ use Illuminate\Http\JsonResponse;
 
 class UserCollectionController extends Controller
 {
-    /**
-     * GET /api/users/{user}/collection
-     * Menampilkan profil pengguna beserta daftar koleksi media miliknya.
-     */
     public function index(User $user): JsonResponse
     {
+        abort_unless(auth('api')->id() === $user->id, 403);
+
         $user->load('media');
 
         return response()->json([
@@ -26,16 +24,13 @@ class UserCollectionController extends Controller
         ]);
     }
 
-    /**
-     * POST /api/users/{user}/collection
-     * Menambahkan media ke koleksi pribadi pengguna (gagal jika sudah ada).
-     */
     public function store(AddToCollectionRequest $request, User $user): JsonResponse
     {
+        abort_unless(auth('api')->id() === $user->id, 403);
+
         $mediaId = (int) $request->validated()['media_id'];
         $media = Media::findOrFail($mediaId);
 
-        // Mencegah duplikasi media yang sama pada koleksi pengguna yang sama
         if ($user->media()->where('media_id', $media->id)->exists()) {
             return response()->json([
                 'status' => 'error',
@@ -53,13 +48,11 @@ class UserCollectionController extends Controller
         ], 201);
     }
 
-    /**
-     * DELETE /api/users/{user}/collection/{media}
-     * Menghapus media tertentu dari koleksi pribadi pengguna.
-     */
     public function destroy(User $user, Media $media): JsonResponse
     {
-        if (!$user->media()->where('media_id', $media->id)->exists()) {
+        abort_unless(auth('api')->id() === $user->id, 403);
+
+        if (! $user->media()->where('media_id', $media->id)->exists()) {
             return response()->json([
                 'status' => 'error',
                 'message' => "Media '{$media->title}' tidak ditemukan di dalam koleksi {$user->name}.",

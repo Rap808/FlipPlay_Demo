@@ -1,58 +1,96 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# FlipPlay
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+FlipPlay adalah aplikasi katalog hiburan untuk menjelajahi anime, drama, manga, dan light novel. Aplikasi ini dibangun dengan Laravel sebagai REST API dan shell halaman web, serta JavaScript, Vite, dan Tailwind CSS untuk antarmuka. Pengguna dapat mencari dan melihat katalog, sementara creator dapat mengelola konten melalui Creator Studio.
 
-## About Laravel
+## Teknologi
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- PHP 8.3+ dan Laravel
+- JWT untuk autentikasi API
+- SQLite (default) atau MySQL
+- JavaScript ESM, Vite, dan Tailwind CSS
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Instalasi dan konfigurasi
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Pastikan PHP beserta ekstensi Sodium, Composer, dan Node.js/npm sudah tersedia. Dari direktori proyek, jalankan:
 
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```powershell
+Copy-Item .env.example .env
+composer install
+npm install
+php artisan key:generate
+php artisan jwt:secret
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Konfigurasi lokal terdapat di `.env`. Nilai utama untuk development:
 
-## Contributing
+```env
+APP_URL=http://localhost:8000
+VITE_API_BASE_URL=http://localhost:8000/api
+CORS_ALLOWED_ORIGINS=http://localhost:8000,http://127.0.0.1:8000
+DB_CONNECTION=sqlite
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Untuk SQLite, siapkan database, jalankan migrasi dan data contoh, lalu buat link storage:
 
-## Code of Conduct
+```powershell
+if (-not (Test-Path database/database.sqlite)) {
+    New-Item database/database.sqlite -ItemType File
+}
+php artisan migrate --seed
+php artisan storage:link
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Jika menggunakan MySQL, ubah `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` di `.env`, kemudian jalankan `php artisan migrate --seed`.
 
-## Security Vulnerabilities
+`VITE_API_BASE_URL` menentukan base URL API yang digunakan frontend. Jika URL atau port Laravel diubah, sesuaikan `APP_URL`, `VITE_API_BASE_URL`, dan origin yang diizinkan di `CORS_ALLOWED_ORIGINS`. Restart Vite setelah mengubah variabel `VITE_`.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Menjalankan aplikasi
 
-## License
+Jalankan backend dan Vite di dua terminal terpisah:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```powershell
+php artisan serve
+```
+
+```powershell
+npm run dev
+```
+
+Buka **http://127.0.0.1:8000** untuk menggunakan web. Port **8000** adalah server Laravel yang menyajikan halaman dan API; Vite berjalan di port **8000** untuk aset dan hot reload selama development. Port Vite dikonfigurasi di `vite.config.js` dan harus tersedia.
+
+Untuk membangun aset frontend:
+
+```powershell
+npm run build
+```
+
+## Fitur dan cara penggunaan
+
+- **Jelajah katalog:** buka halaman utama untuk melihat media. Gunakan navigasi kategori untuk memfilter katalog, tombol Search untuk mencari judul, dan pilih kartu media untuk melihat detail serta sinopsis.
+- **Registrasi dan login:** pilih **Daftar** untuk membuat akun dengan nama, email valid yang belum terdaftar, dan password minimal 8 karakter. Registrasi publik membuat akun dengan role `user`. Gunakan **Login** untuk masuk; ikon mata di field password menampilkan atau menyembunyikan password. Pilih **Logout** untuk mengakhiri sesi.
+- **Creator Studio:** login menggunakan akun dengan role `creator`, lalu buka **Creator Studio**. Form studio dapat menambah media, mengubah media yang sudah ada, mencari media di studio, dan menghapus media. Isi kode, judul unik, tipe, sinopsis, serta detail sesuai tipe; thumbnail bersifat opsional dan menerima JPG, JPEG, PNG, atau WebP hingga 10 MB.
+- **API autentikasi dan koleksi:** API menyediakan endpoint untuk profil dan logout berbasis JWT serta untuk melihat, menambah, dan menghapus media dari koleksi pengguna. Endpoint koleksi memerlukan autentikasi dan hanya pemilik akun yang dapat mengakses koleksinya. Rincian request dan endpoint ada di [API.md](./API.md); koleksi Postman ada di `postman/FlipPlay.postman_collection.json`.
+
+### Akun demo
+
+Perintah `php artisan migrate --seed` membuat data katalog dan akun demo berikut:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| user | `reyhan@flipplay.test` | `password123` |
+| creator | `creator@flipplay.test` | `password123` |
+
+Akun demo hanya untuk development lokal. Akun yang dibuat melalui form registrasi mendapat role `user`; Creator Studio hanya dapat digunakan oleh akun creator.
+
+## Endpoint API
+
+Base URL default: `http://127.0.0.1:8000/api`
+
+Daftar endpoint, role yang diperlukan, format respons, dan status error tersedia di [API.md](./API.md). Prefix `/api` otomatis ditambahkan oleh Laravel ke route yang didefinisikan di `routes/api.php`.
+
+## Pengujian
+
+```powershell
+php artisan test
+npm run build
+```

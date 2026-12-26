@@ -9,20 +9,17 @@ use App\Http\Resources\MediaResource;
 use App\Models\Media;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class MediaController extends Controller
 {
-    /**
-     * GET /api/media
-     * Menampilkan daftar media, mendukung filter pencarian judul (?search= atau ?title=).
-     */
     public function index(Request $request): JsonResponse
     {
         $query = Media::query();
 
         $keyword = $request->query('search') ?? $request->query('title');
-        if (!empty($keyword)) {
-            $query->where('title', 'like', '%' . $keyword . '%');
+        if (! empty($keyword)) {
+            $query->where('title', 'like', '%'.$keyword.'%');
         }
 
         if ($request->filled('type')) {
@@ -39,14 +36,15 @@ class MediaController extends Controller
         ]);
     }
 
-    /**
-     * POST /api/media
-     * Menambahkan media baru ke dalam sistem.
-     */
     public function store(StoreMediaRequest $request): JsonResponse
     {
         $data = $request->validated();
         $data['code'] = strtoupper($data['code']);
+
+        if ($request->hasFile('thumbnail')) {
+            $data['thumbnail_path'] = $request->file('thumbnail')->store('media', 'public');
+        }
+        unset($data['thumbnail']);
 
         $media = Media::create($data);
 
@@ -57,10 +55,6 @@ class MediaController extends Controller
         ], 201);
     }
 
-    /**
-     * GET /api/media/{media}
-     * Menampilkan detail satu media beserta pengguna yang menyimpannya di koleksi.
-     */
     public function show(Media $media): JsonResponse
     {
         $media->load('users');
@@ -72,10 +66,6 @@ class MediaController extends Controller
         ]);
     }
 
-    /**
-     * PATCH /api/media/{media}
-     * Memperbarui data media yang sudah ada.
-     */
     public function update(UpdateMediaRequest $request, Media $media): JsonResponse
     {
         $data = $request->validated();
@@ -83,7 +73,17 @@ class MediaController extends Controller
             $data['code'] = strtoupper($data['code']);
         }
 
+        $oldThumbnailPath = $media->thumbnail_path;
+        if ($request->hasFile('thumbnail')) {
+            $data['thumbnail_path'] = $request->file('thumbnail')->store('media', 'public');
+        }
+        unset($data['thumbnail']);
+
         $media->update($data);
+
+        if ($oldThumbnailPath && $media->thumbnail_path !== $oldThumbnailPath) {
+            Storage::disk('public')->delete($oldThumbnailPath);
+        }
 
         return response()->json([
             'status' => 'success',
@@ -92,13 +92,14 @@ class MediaController extends Controller
         ]);
     }
 
-    /**
-     * DELETE /api/media/{media}
-     * Menghapus media dari sistem.
-     */
     public function destroy(Media $media): JsonResponse
     {
+        $thumbnailPath = $media->thumbnail_path;
         $media->delete();
+
+        if ($thumbnailPath) {
+            Storage::disk('public')->delete($thumbnailPath);
+        }
 
         return response()->json([
             'status' => 'success',

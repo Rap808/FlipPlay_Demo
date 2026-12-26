@@ -29,7 +29,6 @@ class DatabaseSeeder extends Seeder
             'password' => Hash::make('password123'),
         ]);
 
-
         $sampleMedia = [
             [
                 'code' => 'AN001',
@@ -102,5 +101,7 @@ class DatabaseSeeder extends Seeder
         }
 
         $user->media()->attach(1);
+
+        $this->call(CreatorSeeder::class);
     }
 }

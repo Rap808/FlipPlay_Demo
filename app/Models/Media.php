@@ -24,6 +24,7 @@ class Media extends Model
         'chapters',
         'volumes',
         'author',
+        'thumbnail_path',
     ];
 
     protected function casts(): array
@@ -36,9 +37,6 @@ class Media extends Model
         ];
     }
 
-    /**
-     * Daftar pengguna yang menambahkan media ini ke koleksinya.
-     */
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'media_user')
