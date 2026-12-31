@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\MediaController;
+use App\Http\Controllers\Api\SuggestionController;
 use App\Http\Controllers\Api\UserCollectionController;
 use Illuminate\Support\Facades\Route;
 
@@ -28,4 +29,10 @@ Route::middleware('auth:api')->prefix('users/{user}')->group(function () {
     Route::get('collection', [UserCollectionController::class, 'index'])->name('users.collection.index');
     Route::post('collection', [UserCollectionController::class, 'store'])->name('users.collection.store');
     Route::delete('collection/{media}', [UserCollectionController::class, 'destroy'])->name('users.collection.destroy');
+});
+
+Route::middleware('auth:api')->prefix('suggestions')->group(function () {
+    Route::get('/', [SuggestionController::class, 'index']);
+    Route::post('/', [SuggestionController::class, 'store']);
+    Route::delete('/{suggestion}', [SuggestionController::class, 'destroy']);
 });

@@ -45,3 +45,46 @@ Respons validasi menggunakan HTTP `422`:
 - `401 Unauthorized`: token tidak ada, kedaluwarsa, atau tidak valid.
 - `403 Forbidden`: role user mencoba mengakses endpoint creator.
 - `422 Unprocessable Content`: data atau upload tidak lolos validasi.
+
+## Usulan judul
+
+Semua endpoint usulan membutuhkan JWT (`Authorization: Bearer <token>`) dan hanya bekerja untuk pengguna yang sedang login.
+
+| Method | Endpoint | Auth | Deskripsi |
+| --- | --- | --- | --- |
+| GET | `/suggestions` | Bearer | Menampilkan usulan milik pengguna aktif beserta kuota. |
+| POST | `/suggestions` | Bearer | Mengirim usulan judul baru. |
+| DELETE | `/suggestions/{suggestion}` | Bearer | Menghapus usulan milik pengguna aktif. |
+
+Body `POST /suggestions` menggunakan JSON:
+
+```json
+{
+  "title": "Contoh Judul Baru",
+  "type": "Anime",
+  "reason": "Judul ini banyak diminta dan belum tersedia di katalog."
+}
+```
+
+Aturan validasi: `title` wajib (maksimal 100 karakter), `reason` wajib (maksimal 200 karakter), dan `type` harus `Anime`, `Drama`, `Manga`, atau `Light Novel`. Judul yang telah tersedia di katalog ditolak tanpa membedakan kapitalisasi. Setiap akun memiliki kuota maksimal tiga usulan sepanjang waktu; usulan yang dihapus tetap dihitung dalam kuota.
+
+Contoh respons `GET /suggestions`:
+
+```json
+{
+  "status": "success",
+  "message": "Daftar usulan berhasil diambil.",
+  "quota": { "used": 1, "limit": 3, "remaining": 2 },
+  "data": [
+    {
+      "id": 1,
+      "title": "Contoh Judul Baru",
+      "type": "Anime",
+      "reason": "Judul ini banyak diminta.",
+      "created_at": "2026-12-31T10:00:00.000000Z"
+    }
+  ]
+}
+```
+
+Usulan pengguna lain tidak dapat dilihat atau dihapus. Permintaan untuk menghapus ID milik pengguna lain menghasilkan `404 Not Found`.

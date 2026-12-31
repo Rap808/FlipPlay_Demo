@@ -14,6 +14,7 @@ let pendingDeleteId = null;
 let activeFilter = 'Semua'; // 'Semua' | 'Anime' | 'Drama' | 'Manga' | 'Light Novel'
 let searchQuery = '';
 let creatorSearch = '';
+let suggestionQuota = { used: 0, limit: 3, remaining: 3 };
 
 const getToken = () => localStorage.getItem('token');
 const getRole = () => localStorage.getItem('userRole');
@@ -95,6 +96,7 @@ async function apiFetch(endpoint, options = {}) {
             status: response.status,
             message: body.message || 'Permintaan gagal diproses.',
             errors: body.errors || {},
+            quota: body.quota || null,
         };
     }
     return body;
@@ -184,6 +186,7 @@ function renderNavigation() {
 
     desktopAuth.innerHTML = token
         ? `
+            <a href="/suggestions" data-link class="rounded-md border border-white/15 bg-[#131b2e] px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-[#0284c7] hover:text-white">Usulan Judul</a>
             ${role === 'creator'
                 ? `<a href="/creator" data-link class="rounded-md bg-[#0284c7] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0369a1]">Creator Studio</a>`
                 : ''}
@@ -208,6 +211,7 @@ function renderNavigation() {
             <hr class="border-white/10 my-1" />
             ${token
                 ? `
+                    <a href="/suggestions" data-link class="rounded-md border border-white/15 bg-[#131b2e] px-3 py-2 text-center text-xs font-semibold text-white">Usulan Judul</a>
                     ${role === 'creator' ? `<a href="/creator" data-link class="rounded-md bg-[#0284c7] px-3 py-2 text-center text-xs font-bold text-white">Creator Studio</a>` : ''}
                     <div class="flex items-center justify-between text-xs text-slate-300 py-1">
                         <span>${escapeHtml(user?.name || 'Pengguna')}</span>
@@ -734,6 +738,233 @@ async function logout(button) {
     }
 }
 
+// ---------- USULAN JUDUL ----------
+async function renderSuggestions() {
+    if (!getToken()) {
+        window.history.replaceState({}, '', '/login');
+        renderNavigation();
+        renderLogin('Silakan login terlebih dahulu untuk mengusulkan judul dan melihat usulan Anda.');
+        return;
+    }
+
+    main.innerHTML = `
+        <section class="mx-auto max-w-[1180px] px-4 py-8 sm:px-6">
+            <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-widest text-[#38bdf8]">Kontribusi Pengguna</p>
+                    <h1 class="mt-1 text-2xl font-extrabold text-white sm:text-3xl">Usulkan judul baru</h1>
+                    <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Tidak menemukan Anime, Drama, Manga, atau Light Novel yang Anda cari? Kirim usulan agar judul tersebut dapat dipertimbangkan untuk katalog FlipPlay.</p>
+                </div>
+                <a href="/" data-link class="text-xs font-semibold text-[#38bdf8] hover:underline">← Kembali ke katalog</a>
+            </div>
+
+            <div class="mb-6 rounded-xl border border-sky-500/20 bg-sky-500/5 p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <p class="text-sm font-bold text-white">Kuota usulan Anda</p>
+                        <p id="suggestion-quota-help" class="mt-1 text-xs text-slate-400">Setiap akun mendapat maksimal 3 usulan.</p>
+                    </div>
+                    <div id="suggestion-quota" class="rounded-lg border border-white/10 bg-[#0b0f19] px-4 py-2 text-sm font-bold text-white">Memuat kuota...</div>
+                </div>
+            </div>
+
+            <div class="grid items-start gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
+                <form id="suggestion-form" class="rounded-xl border border-white/10 bg-[#111827] p-5 shadow-xl" novalidate>
+                    <h2 class="text-base font-bold text-white">Form usulan judul</h2>
+                    <p class="mt-1 text-xs leading-5 text-slate-400">Isi judul, jenis media, dan alasan pengusulan.</p>
+                    <div id="suggestion-general-error" class="mt-4 hidden rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2.5 text-xs font-semibold text-rose-200" role="alert"></div>
+
+                    <div class="mt-5 space-y-4">
+                        <div>
+                            <div class="mb-1 flex items-center justify-between gap-2">
+                                <label for="suggestion-title" class="text-xs font-semibold text-slate-200">Judul</label>
+                                <span id="suggestion-title-count" class="text-[11px] text-slate-500">0/100</span>
+                            </div>
+                            <input id="suggestion-title" name="title" type="text" maxlength="100" required placeholder="Masukkan judul yang diusulkan" class="w-full rounded-lg border border-white/10 bg-[#0b0f19] px-3.5 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#0284c7]" />
+                            <small class="field-error mt-1 block text-xs text-rose-400" data-error="title"></small>
+                        </div>
+
+                        <div>
+                            <label for="suggestion-type" class="mb-1 block text-xs font-semibold text-slate-200">Jenis media</label>
+                            <select id="suggestion-type" name="type" required class="w-full rounded-lg border border-white/10 bg-[#0b0f19] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#0284c7]">
+                                <option value="">Pilih jenis media</option>
+                                <option value="Anime">Anime</option>
+                                <option value="Drama">Drama</option>
+                                <option value="Manga">Manga</option>
+                                <option value="Light Novel">Light Novel</option>
+                            </select>
+                            <small class="field-error mt-1 block text-xs text-rose-400" data-error="type"></small>
+                        </div>
+
+                        <div>
+                            <div class="mb-1 flex items-center justify-between gap-2">
+                                <label for="suggestion-reason" class="text-xs font-semibold text-slate-200">Alasan pengusulan</label>
+                                <span id="suggestion-reason-count" class="text-[11px] text-slate-500">0/200</span>
+                            </div>
+                            <textarea id="suggestion-reason" name="reason" rows="4" maxlength="200" required placeholder="Mengapa judul ini layak ditambahkan?" class="w-full resize-y rounded-lg border border-white/10 bg-[#0b0f19] px-3.5 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#0284c7]"></textarea>
+                            <small class="field-error mt-1 block text-xs text-rose-400" data-error="reason"></small>
+                        </div>
+                    </div>
+
+                    <button id="suggestion-submit" type="submit" class="mt-5 w-full cursor-pointer rounded-lg bg-[#0284c7] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#0369a1] disabled:cursor-not-allowed disabled:opacity-50">Kirim usulan</button>
+                    <p class="mt-3 text-[11px] leading-5 text-slate-500">Judul yang sudah ada di katalog akan ditolak. Penghapusan usulan tidak mengembalikan kuota yang telah digunakan.</p>
+                </form>
+
+                <section class="rounded-xl border border-white/10 bg-[#111827] p-5 shadow-xl">
+                    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-bold text-white">Usulan saya</h2>
+                            <p class="mt-1 text-xs text-slate-400">Daftar hanya menampilkan usulan yang pernah Anda kirim.</p>
+                        </div>
+                        <button id="refresh-suggestions" type="button" class="cursor-pointer rounded-lg border border-white/15 bg-[#0b0f19] px-3 py-2 text-xs font-semibold text-slate-300 transition hover:text-white">Muat ulang</button>
+                    </div>
+                    <div id="suggestion-list" class="space-y-3" aria-live="polite">
+                        <p class="py-8 text-center text-sm text-slate-400">Memuat usulan...</p>
+                    </div>
+                </section>
+            </div>
+        </section>
+    `;
+
+    const form = $('#suggestion-form');
+    const updateCounters = () => {
+        $('#suggestion-title-count').textContent = `${$('#suggestion-title').value.length}/100`;
+        $('#suggestion-reason-count').textContent = `${$('#suggestion-reason').value.length}/200`;
+    };
+
+    $('#suggestion-title').addEventListener('input', updateCounters);
+    $('#suggestion-reason').addEventListener('input', updateCounters);
+    form.addEventListener('submit', submitSuggestion);
+    $('#refresh-suggestions').addEventListener('click', loadSuggestions);
+    $('#suggestion-list').addEventListener('click', (event) => {
+        const button = event.target.closest('[data-delete-suggestion]');
+        if (button) deleteSuggestion(button.dataset.deleteSuggestion, button);
+    });
+
+    await loadSuggestions();
+}
+
+function renderSuggestionQuota() {
+    const quota = $('#suggestion-quota');
+    const help = $('#suggestion-quota-help');
+    const submit = $('#suggestion-submit');
+    if (!quota || !submit) return;
+
+    const reachedLimit = suggestionQuota.used >= suggestionQuota.limit;
+    quota.textContent = `${suggestionQuota.used} / ${suggestionQuota.limit} digunakan`;
+    quota.className = `rounded-lg border px-4 py-2 text-sm font-bold ${reachedLimit ? 'border-amber-500/30 bg-amber-500/10 text-amber-200' : 'border-white/10 bg-[#0b0f19] text-white'}`;
+    help.textContent = reachedLimit
+        ? 'Kuota Anda sudah habis. Menghapus usulan tidak mengembalikan kuota.'
+        : `Anda masih dapat mengirim ${suggestionQuota.remaining} usulan.`;
+    submit.disabled = reachedLimit;
+    submit.textContent = reachedLimit ? 'Kuota usulan habis' : 'Kirim usulan';
+}
+
+function renderSuggestionList(items) {
+    const list = $('#suggestion-list');
+    if (!list) return;
+
+    if (!items.length) {
+        list.innerHTML = `
+            <div class="rounded-lg border border-dashed border-white/10 px-4 py-10 text-center">
+                <p class="text-sm font-semibold text-slate-300">Belum ada usulan</p>
+                <p class="mt-1 text-xs text-slate-500">Usulan yang Anda kirim akan muncul di sini.</p>
+            </div>
+        `;
+        return;
+    }
+
+    list.innerHTML = items.map((item) => {
+        const date = item.created_at ? new Date(item.created_at) : null;
+        const dateLabel = date && !Number.isNaN(date.getTime())
+            ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+            : 'Tanggal tidak tersedia';
+
+        return `
+            <article class="rounded-lg border border-white/10 bg-[#0b0f19] p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="rounded-md bg-sky-500/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-sky-200">${escapeHtml(item.type)}</span>
+                        <span class="text-[11px] text-slate-500">${escapeHtml(dateLabel)}</span>
+                    </div>
+                    <button type="button" data-delete-suggestion="${Number(item.id)}" class="cursor-pointer rounded-md border border-rose-500/20 px-2.5 py-1.5 text-[11px] font-semibold text-rose-300 transition hover:bg-rose-500/10">Hapus</button>
+                </div>
+                <h3 class="mt-3 text-sm font-bold text-white">${escapeHtml(item.title)}</h3>
+                <p class="mt-1.5 whitespace-pre-wrap break-words text-xs leading-5 text-slate-400">${escapeHtml(item.reason)}</p>
+            </article>
+        `;
+    }).join('');
+}
+
+async function loadSuggestions() {
+    const list = $('#suggestion-list');
+    if (!list) return;
+    list.innerHTML = '<p class="py-8 text-center text-sm text-slate-400">Memuat usulan...</p>';
+
+    try {
+        const result = await apiFetch('/suggestions');
+        suggestionQuota = result.quota || { used: 0, limit: 3, remaining: 3 };
+        renderSuggestionQuota();
+        renderSuggestionList(result.data || []);
+    } catch (error) {
+        if (error.status !== 401) {
+            list.innerHTML = `<p class="rounded-lg border border-rose-500/20 bg-rose-500/5 px-4 py-6 text-center text-xs text-rose-200">${escapeHtml(error.message)}</p>`;
+            showToast(error.message, 'error');
+        }
+    }
+}
+
+async function submitSuggestion(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = $('#suggestion-submit');
+    const generalError = $('#suggestion-general-error');
+    clearFieldErrors(form);
+    generalError.classList.add('hidden');
+    submit.disabled = true;
+    submit.textContent = 'Mengirim...';
+
+    const formData = Object.fromEntries(new FormData(form));
+    try {
+        const result = await apiFetch('/suggestions', {
+            method: 'POST',
+            body: JSON.stringify(formData),
+        });
+        form.reset();
+        $('#suggestion-title-count').textContent = '0/100';
+        $('#suggestion-reason-count').textContent = '0/200';
+        await loadSuggestions();
+        showToast(result.message || 'Usulan berhasil dikirim.', 'success');
+    } catch (error) {
+        if (error.quota) {
+            suggestionQuota = error.quota;
+            renderSuggestionQuota();
+        }
+        showFieldErrors(form, error.errors);
+        generalError.textContent = error.message;
+        generalError.classList.remove('hidden');
+    } finally {
+        submit.disabled = suggestionQuota.used >= suggestionQuota.limit;
+        submit.textContent = suggestionQuota.used >= suggestionQuota.limit ? 'Kuota usulan habis' : 'Kirim usulan';
+    }
+}
+
+async function deleteSuggestion(id, button) {
+    if (!window.confirm('Hapus usulan ini dari daftar Anda? Kuota usulan tidak akan kembali.')) return;
+
+    button.disabled = true;
+    button.textContent = 'Menghapus...';
+    try {
+        const result = await apiFetch(`/suggestions/${id}`, { method: 'DELETE' });
+        await loadSuggestions();
+        showToast(result.message || 'Usulan berhasil dihapus.', 'success');
+    } catch (error) {
+        button.disabled = false;
+        button.textContent = 'Hapus';
+        showToast(error.message, 'error');
+    }
+}
+
 // ---------- CREATOR STUDIO ----------
 async function renderCreator() {
     if (!getToken()) {
@@ -1130,6 +1361,8 @@ async function router() {
         renderRegister();
     } else if (path === '/creator') {
         await renderCreator();
+    } else if (path === '/suggestions') {
+        await renderSuggestions();
     } else {
         await renderHome();
     }

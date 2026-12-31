@@ -9,3 +9,5 @@ Route::get('/', function () {
 Route::get('/login', fn () => view('welcome'));
 Route::get('/register', fn () => view('welcome'));
 Route::get('/creator', fn () => view('welcome'));
+
+Route::get('/suggestions', fn () => view('welcome'));
